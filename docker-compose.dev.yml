@@ -1,0 +1,42 @@
+version: '3.8'
+
+# Development overrides - use with: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+      target: deps
+    command: pnpm dev
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NODE_ENV=development
+    volumes:
+      - ./apps/web:/app
+      - /app/node_modules
+      - /app/.next
+
+  api:
+    command: uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+    environment:
+      - DEBUG=true
+    volumes:
+      - ./apps/api:/app
+      - ./data:/app/data
+      - ./docs/prompts:/app/prompts
+    depends_on:
+      - mock-vllm
+
+  # Mock vLLM for development without GPU
+  mock-vllm:
+    build:
+      context: ./docker/vllm
+      dockerfile: Dockerfile.mock
+    ports:
+      - "8001:8000"
+
+  # Remove real vLLM in dev mode
+  vllm:
+    profiles:
+      - gpu
